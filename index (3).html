@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiro oblicuo · Simulador de Física I</title>
+<style>
+  :root{--paper:#f3f6f4;--ink:#16241f;--muted:#5b6b64;--line:#cfd9d4;--accent:#0d5c63;--trace:#d1495b;--panel:#fff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif;line-height:1.5}
+  .wrap{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:1.7rem;margin:0 0 4px;letter-spacing:-.01em}
+  h2{font-size:1.05rem;margin:0 0 6px}
+  .sub{color:var(--muted);margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:300px 1fr;gap:16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+  .ctl{margin-bottom:14px}
+  .ctl label{display:flex;justify-content:space-between;font-weight:bold;font-size:.95rem;margin-bottom:4px}
+  .row{display:flex;gap:10px;align-items:center}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  input[type=number]{width:78px}
+  input[type=number],input[type=text],textarea{padding:6px 8px;font:inherit;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink)}
+  input[type=text],textarea{width:100%}
+  input.bad{border-color:var(--trace);background:#fdecee}
+  .range-note{font-size:.8rem;color:var(--muted)}
+  .err{color:var(--trace);font-size:.85rem;min-height:1.2em;margin:2px 0 0}
+  .fixed{font-size:.9rem;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+  button{font:inherit;font-size:.9rem;padding:7px 11px;border:1px solid var(--accent);background:#fff;color:var(--accent);border-radius:4px;cursor:pointer;margin:6px 6px 0 0}
+  button:hover{background:var(--accent);color:#fff}
+  button.main{background:var(--accent);color:#fff}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #e9a23b;outline-offset:2px}
+  .results{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+  @media(max-width:560px){.results{grid-template-columns:repeat(2,1fr)}}
+  .res{border-left:3px solid var(--accent);padding:2px 0 2px 10px}
+  .res .v{font-size:1.45rem;font-weight:bold;font-variant-numeric:tabular-nums}
+  .res .k{font-size:.82rem;color:var(--muted)}
+  figure{margin:0 0 12px}
+  figure img{width:100%;max-height:300px;object-fit:cover;border-radius:4px;border:1px solid var(--line);display:block}
+  figcaption{font-size:.92rem;margin-top:4px}
+  canvas{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:4px}
+  .legend{font-size:.85rem;color:var(--muted);margin-top:6px}
+  .voice{margin-bottom:8px}
+  .box{margin-top:16px}
+  .limits{background:#fff8e8;border:1px solid #ecd7a1;border-radius:6px;padding:12px 16px;margin-top:16px}
+  .limits ul{margin:6px 0 0;padding-left:20px}
+  details{margin-top:16px} summary{cursor:pointer;font-weight:bold}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem;background:#eef2f0;padding:1px 4px;border-radius:3px}
+  table{border-collapse:collapse;width:100%;font-size:.88rem;margin-top:6px}
+  th,td{border:1px solid var(--line);padding:4px 6px;text-align:left}
+  textarea.out{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;min-height:130px}
+  .msg{font-size:.9rem;margin-top:6px}
+  .ia{font-size:.78rem;color:var(--muted);margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
+  #inicio{position:fixed;inset:0;background:rgba(22,36,31,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+  #inicio .card{background:#fff;border-radius:8px;max-width:460px;width:100%;padding:20px 22px;max-height:95vh;overflow:auto}
+  #inicio label{display:block;font-weight:bold;margin:12px 0 4px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="inicio" role="dialog" aria-modal="true" aria-labelledby="ini_t">
+  <div class="card">
+    <h2 id="ini_t" style="font-size:1.3rem">Tiro oblicuo · Física I</h2>
+    <p>Antes de empezar, escribí tus datos. <b>Este simulador registra tu nombre, las pruebas que anotes y tu conclusión, para que tu docente pueda seguir la actividad.</b> No se envía nada de forma automática: vos decidís si copiás el resultado o abrís el formulario al final.</p>
+    <label for="in_nom">Nombre y apellido (obligatorio)</label>
+    <input type="text" id="in_nom" autocomplete="name">
+    <label for="in_leg">Legajo o DNI (opcional)</label>
+    <input type="text" id="in_leg" autocomplete="off">
+    <p class="err" id="in_err"></p>
+    <button class="main" id="in_ok">Comenzar</button>
+  </div>
+</div>
+
+<div class="wrap" id="app">
+  <h1>Tiro oblicuo: ¿qué ángulo da el mayor alcance?</h1>
+  <p class="sub">Física I · Cinemática en dos dimensiones. Cambiá las tres variables, observá la trayectoria y anotá tus pruebas.</p>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="ctl">
+        <label for="v0n">Velocidad inicial <span>m/s</span></label>
+        <div class="row"><input type="range" id="v0r" min="1" max="50" step="0.5" value="20" aria-label="Velocidad inicial, control deslizante">
+        <input type="number" id="v0n" min="1" max="50" step="0.5" value="20"></div>
+        <div class="range-note">Rango válido: 1 a 50 m/s</div><p class="err" id="e_v0"></p>
+      </div>
+      <div class="ctl">
+        <label for="angn">Ángulo de lanzamiento <span>grados</span></label>
+        <div class="row"><input type="range" id="angr" min="0" max="90" step="1" value="30" aria-label="Ángulo, control deslizante">
+        <input type="number" id="angn" min="0" max="90" step="1" value="30"></div>
+        <div class="range-note">Rango válido: 0° a 90° sobre la horizontal</div><p class="err" id="e_ang"></p>
+      </div>
+      <div class="ctl">
+        <label for="h0n">Altura inicial <span>m</span></label>
+        <div class="row"><input type="range" id="h0r" min="0" max="50" step="0.5" value="0" aria-label="Altura inicial, control deslizante">
+        <input type="number" id="h0n" min="0" max="50" step="0.5" value="0"></div>
+        <div class="range-note">Rango válido: 0 a 50 m</div><p class="err" id="e_h0"></p>
+      </div>
+      <div class="fixed">Valor fijo: aceleración de la gravedad <code>g = 9,8 m/s²</code></div>
+      <button id="fix">Fijar como referencia</button><button id="clr">Quitar referencia</button><button id="rst">Restablecer</button>
+      <div><button class="main" id="anotar">Anotar esta prueba</button></div>
+    </div>
+
+    <div class="panel">
+      <figure id="fig" class="hidden">
+        <img id="foto" alt="">
+        <figcaption id="cap"></figcaption>
+      </figure>
+      <div class="voice">
+        <button id="vozOn" aria-label="Escuchar la pantalla en voz alta">Escuchar</button><button id="vozOff">Detener</button>
+        <span class="range-note" id="vozMsg"></span>
+      </div>
+      <div class="results" aria-live="polite">
+        <div class="res"><div class="v" id="o_t">–</div><div class="k">Tiempo de vuelo (s)</div></div>
+        <div class="res"><div class="v" id="o_r">–</div><div class="k">Alcance horizontal (m)</div></div>
+        <div class="res"><div class="v" id="o_h">–</div><div class="k">Altura máxima (m)</div></div>
+        <div class="res"><div class="v" id="o_v">–</div><div class="k">Rapidez al impactar (m/s)</div></div>
+      </div>
+      <canvas id="cv" width="760" height="420" role="img" aria-label="Gráfico de la trayectoria del proyectil"></canvas>
+      <div class="legend">Línea roja: trayectoria actual. Línea punteada gris: referencia fijada. Los ejes se reescalan solos.</div>
+    </div>
+  </div>
+
+  <details>
+    <summary>Ver las fórmulas del modelo</summary>
+    <p><code>vx = v₀·cos θ</code> &nbsp; <code>vy₀ = v₀·sen θ</code></p>
+    <p><code>t = [ vy₀ + √(vy₀² + 2·g·h₀) ] / g</code> &nbsp; (tiempo hasta llegar al suelo, y = 0)</p>
+    <p><code>Alcance = vx · t</code> &nbsp; <code>H máx = h₀ + vy₀² / (2·g)</code> &nbsp; <code>v impacto = √(v₀² + 2·g·h₀)</code></p>
+  </details>
+
+  <div class="panel box" id="reg">
+    <h2>Tu registro</h2>
+    <p style="margin:0 0 6px">Anotá las pruebas que te sirvan para responder: ¿con qué ángulo se logra el mayor alcance cuando se lanza desde el suelo? ¿Cambia si se lanza desde una altura? (Hasta 8 pruebas.)</p>
+    <div id="tablaWrap" class="hidden">
+      <table><thead><tr><th>Prueba</th><th>v₀ (m/s)</th><th>Ángulo (°)</th><th>h₀ (m)</th><th>Alcance (m)</th></tr></thead><tbody id="tb"></tbody></table>
+      <button id="vaciar">Vaciar pruebas</button>
+    </div>
+    <p class="msg" id="regMsg" aria-live="polite"></p>
+    <label for="concl" style="display:block;font-weight:bold;margin-top:10px">Tu conclusión (una o dos frases)</label>
+    <textarea id="concl" rows="3" maxlength="400"></textarea>
+    <button class="main" id="gen">Generar resultado</button>
+    <div id="outWrap" class="hidden">
+      <textarea class="out" id="out" readonly aria-label="Resultado para copiar"></textarea>
+      <button id="copiar">Copiar resultado</button><button id="abrirForm" class="hidden">Abrir formulario con mis datos</button>
+      <p class="msg" id="outMsg" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="limits">
+    <h2>Límites de este modelo</h2>
+    <p style="margin:0">Este simulador describe un caso ideal. Antes de comparar con la realidad, tené en cuenta que:</p>
+    <ul>
+      <li><b>No hay resistencia del aire.</b> Una pelota real alcanza menos distancia y su trayectoria no es una parábola perfecta.</li>
+      <li><b>La gravedad es constante</b> (9,8 m/s²): vale para alturas y alcances pequeños frente al radio de la Tierra.</li>
+      <li><b>El suelo es plano y horizontal</b> y el proyectil se trata como un punto: no se considera rotación, viento ni la forma del objeto.</li>
+      <li><b>La Tierra no gira</b> en este modelo (sin efecto Coriolis).</li>
+    </ul>
+  </div>
+
+  <p class="ia">Las imágenes de este simulador fueron generadas con inteligencia artificial. Son ilustrativas y no están a escala. Los cálculos no usan IA: los hace el propio archivo con las fórmulas de arriba.</p>
+</div>
+
+<script>
+(function(){
+  var G = 9.8;
+  // Pegar acá el enlace prellenado del formulario de Google (estrategia 2). Si queda vacío, el botón no aparece.
+  var FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSclEjxd8SwkL_6L42uzHdDodlfKDy3mMU5LJjbshfn_YK4K0w/viewform?usp=pp_url&entry.1551759056=ESTUDIANTE&entry.238949192=RECORRIDO&entry.1197761471=RESULTADO";
+  var SIM_TITULO = "Tiro oblicuo · Física I";
+  var DEF = {v0:20, ang:30, h0:0};
+  var LIM = {v0:[1,50,'La velocidad inicial'], ang:[0,90,'El ángulo'], h0:[0,50,'La altura inicial']};
+  var state = {v0:20, ang:30, h0:0};
+  var ref = null, pruebas = [], alumno = {nom:'', leg:''};
+  var $ = function(id){return document.getElementById(id);};
+
+  var IMG = {
+    bajo:{base:'img/angulo_bajo',
+      alt:'Ilustración de una persona lanzando una pelota con un ángulo bajo, cerca de 15 grados sobre la horizontal. Una línea punteada marca una trayectoria corta y tendida.',
+      cap:'Ángulo bajo (menos de 30°): la pelota pasa poco tiempo en el aire y llega a poca altura.'},
+    medio:{base:'img/angulo_medio',
+      alt:'Ilustración de una persona lanzando una pelota con un ángulo de unos 45 grados. Una línea punteada marca un arco amplio.',
+      cap:'Ángulo intermedio (de 30° a 60°): es la zona de mayor alcance. Desde el suelo, el máximo se da en 45°.'},
+    alto:{base:'img/angulo_alto',
+      alt:'Ilustración de una persona lanzando una pelota con un ángulo alto, cerca de 75 grados. La pelota sube casi en vertical.',
+      cap:'Ángulo alto (más de 60°): la pelota sube mucho pero avanza poco. A 90° cae en el mismo lugar.'},
+    altura:{base:'img/desde_altura',
+      alt:'Ilustración de una persona lanzando una pelota desde lo alto de una plataforma, a unos 10 metros del suelo, con un ángulo moderado.',
+      cap:'Lanzamiento desde una altura: la pelota tarda más en caer, así que el alcance aumenta y el mejor ángulo es menor que 45°.'}
+  };
+
+  // Motor de cálculo (fórmulas del bloque 4 del prompt)
+  function calc(v0, angDeg, h0){
+    var th = angDeg * Math.PI / 180;
+    var vx = v0 * Math.cos(th), vy0 = v0 * Math.sin(th);
+    var t = (vy0 + Math.sqrt(vy0*vy0 + 2*G*h0)) / G;
+    return {vx:vx, vy0:vy0, t:t, range:vx*t,
+            hmax: h0 + (vy0 > 0 ? vy0*vy0/(2*G) : 0),
+            vimp: Math.sqrt(v0*v0 + 2*G*h0)};
+  }
+  window.__calc = calc;
+  function fmt(x){ return x.toLocaleString('es-AR',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+  function num(x){ return String(x).replace('.', ','); }
+
+  var ctl = {};
+  ['v0','ang','h0'].forEach(function(k){ ctl[k] = {r:$(k+'r'), n:$(k+'n'), e:$('e_'+k)}; });
+  var cv = $('cv'), ctx = cv.getContext('2d');
+
+  function validate(k, raw){
+    var lim = LIM[k];
+    if(raw === '' || isNaN(Number(raw))) return {ok:false, msg:'Ingresá un número.'};
+    var v = Number(raw);
+    if(v < lim[0] || v > lim[1]) return {ok:false, msg:lim[2]+' debe estar entre '+lim[0]+' y '+lim[1]+'.'};
+    return {ok:true, v:v};
+  }
+  function niceStep(span){
+    var raw = span/6, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw/p;
+    return (f<=1?1:f<=2?2:f<=5?5:10)*p;
+  }
+
+  function draw(){
+    var W=cv.width, H=cv.height, m={l:56,r:16,t:16,b:40};
+    ctx.clearRect(0,0,W,H);
+    var cur = calc(state.v0, state.ang, state.h0);
+    var rc = ref ? calc(ref.v0, ref.ang, ref.h0) : null;
+    var xmax = Math.max(cur.range, rc?rc.range:0, 1);
+    var ymax = Math.max(cur.hmax, rc?rc.hmax:0, 1);
+    var span = Math.max(xmax, ymax) * 1.08;
+    var pw = W-m.l-m.r, ph = H-m.t-m.b;
+    var s = Math.min(pw/span, ph/span);
+    var X = function(x){return m.l + x*s;}, Y = function(y){return H-m.b - y*s;};
+    var step = niceStep(span);
+    ctx.font='12px system-ui,sans-serif'; ctx.fillStyle='#5b6b64'; ctx.strokeStyle='#e3eae6'; ctx.lineWidth=1;
+    for(var gx=0; gx<=span; gx+=step){
+      ctx.beginPath(); ctx.moveTo(X(gx),Y(0)); ctx.lineTo(X(gx),m.t); ctx.stroke();
+      ctx.textAlign='center'; ctx.fillText(+gx.toFixed(2), X(gx), H-m.b+16);
+    }
+    for(var gy=0; gy<=ph/s; gy+=step){
+      ctx.beginPath(); ctx.moveTo(m.l,Y(gy)); ctx.lineTo(W-m.r,Y(gy)); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(+gy.toFixed(2), m.l-6, Y(gy)+4);
+    }
+    ctx.fillStyle='#16241f'; ctx.textAlign='center'; ctx.fillText('distancia horizontal (m)', m.l+pw/2, H-6);
+    ctx.save(); ctx.translate(14, m.t+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText('altura (m)',0,0); ctx.restore();
+    ctx.strokeStyle='#16241f'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(m.l,m.t); ctx.lineTo(m.l,Y(0)); ctx.lineTo(W-m.r,Y(0)); ctx.stroke();
+    function path(p, h0, color, dash, lw){
+      ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.setLineDash(dash); ctx.beginPath();
+      for(var i=0;i<=120;i++){
+        var tt = p.t*i/120, x = p.vx*tt, y = h0 + p.vy0*tt - 0.5*G*tt*tt;
+        if(y<0) y=0;
+        i===0 ? ctx.moveTo(X(x),Y(y)) : ctx.lineTo(X(x),Y(y));
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    if(rc) path(rc, ref.h0, '#8a9a93', [6,5], 2);
+    path(cur, state.h0, '#d1495b', [], 3);
+    ctx.fillStyle='#d1495b';
+    ctx.beginPath(); ctx.arc(X(0),Y(state.h0),5,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(X(cur.range),Y(0),5,0,7); ctx.fill();
+  }
+
+  // Imagen según el estado (capa multimodal)
+  var imgActual = '', imgToken = 0;
+  function pickImg(){
+    if(state.h0 > 0) return 'altura';
+    if(state.ang < 30) return 'bajo';
+    if(state.ang <= 60) return 'medio';
+    return 'alto';
+  }
+  function showImg(){
+    var key = pickImg(), d = IMG[key];
+    $('cap').textContent = d.cap;
+    if(key === imgActual) return;
+    imgActual = key; var tok = ++imgToken;
+    var el = $('foto'), exts = ['.jpg','.png'], i = 0;
+    $('fig').classList.add('hidden');
+    function probar(){
+      if(i >= exts.length){ return; }          // si no carga, el simulador sigue sin imagen
+      var t = new Image();
+      t.onload = function(){ if(tok!==imgToken) return; el.src = t.src; el.alt = d.alt; $('fig').classList.remove('hidden'); };
+      t.onerror = function(){ i++; if(tok===imgToken) probar(); };
+      t.src = d.base + exts[i];
+    }
+    probar();
+  }
+
+  function update(){
+    var c = calc(state.v0, state.ang, state.h0);
+    $('o_t').textContent = fmt(c.t); $('o_r').textContent = fmt(c.range);
+    $('o_h').textContent = fmt(c.hmax); $('o_v').textContent = fmt(c.vimp);
+    draw(); showImg();
+  }
+
+  // Voz: textos preparados para que unidades y símbolos se lean bien
+  var hayVoz = ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window);
+  function textoVoz(){
+    var c = calc(state.v0, state.ang, state.h0);
+    var txt = 'Simulador de tiro oblicuo. ' +
+      'Velocidad inicial: ' + num(state.v0) + ' metros por segundo. ' +
+      'Ángulo de lanzamiento: ' + num(state.ang) + ' grados. ' +
+      'Altura inicial: ' + num(state.h0) + ' metros. ' +
+      'Resultados. Tiempo de vuelo: ' + fmt(c.t) + ' segundos. ' +
+      'Alcance horizontal: ' + fmt(c.range) + ' metros. ' +
+      'Altura máxima: ' + fmt(c.hmax) + ' metros. ' +
+      'Rapidez al impactar: ' + fmt(c.vimp) + ' metros por segundo. ' +
+      IMG[pickImg()].cap.replace(/°/g,' grados').replace(/(\d+) grados/g,'$1 grados') + ' ' +
+      'Límites del modelo: no hay resistencia del aire, la gravedad es constante, de nueve coma ocho metros por segundo al cuadrado, y el suelo es plano.';
+    return txt.replace(/\s+/g,' ');
+  }
+  function hablar(){
+    if(!hayVoz){ $('vozMsg').textContent = 'Tu navegador no tiene lectura en voz alta. El texto sigue en pantalla.'; return; }
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(textoVoz());
+    u.lang = 'es-AR';
+    var vs = speechSynthesis.getVoices();
+    var v = vs.filter(function(x){return /^es[-_]AR/i.test(x.lang);})[0] || vs.filter(function(x){return /^es/i.test(x.lang);})[0];
+    if(v){ u.voice = v; u.lang = v.lang; }
+    speechSynthesis.speak(u); $('vozMsg').textContent = '';
+  }
+  function callar(){ if(hayVoz) speechSynthesis.cancel(); }
+  $('vozOn').addEventListener('click', hablar);
+  $('vozOff').addEventListener('click', callar);
+  if(!hayVoz){ $('vozMsg').textContent = 'Este navegador no ofrece lectura en voz alta.'; }
+
+  // Controles
+  ['v0','ang','h0'].forEach(function(k){
+    ctl[k].r.addEventListener('input', function(){
+      callar();
+      state[k] = Number(ctl[k].r.value); ctl[k].n.value = ctl[k].r.value;
+      ctl[k].n.classList.remove('bad'); ctl[k].e.textContent=''; update();
+    });
+    ctl[k].n.addEventListener('input', function(){
+      var res = validate(k, ctl[k].n.value);
+      if(res.ok){ callar(); state[k]=res.v; ctl[k].r.value=res.v; ctl[k].n.classList.remove('bad'); ctl[k].e.textContent=''; update(); }
+      else { ctl[k].n.classList.add('bad'); ctl[k].e.textContent=res.msg; }
+    });
+    ctl[k].n.addEventListener('blur', function(){
+      if(ctl[k].n.classList.contains('bad')){ ctl[k].n.value = state[k]; ctl[k].n.classList.remove('bad'); ctl[k].e.textContent=''; }
+    });
+  });
+  $('fix').addEventListener('click', function(){ ref = {v0:state.v0, ang:state.ang, h0:state.h0}; draw(); });
+  $('clr').addEventListener('click', function(){ ref = null; draw(); });
+  $('rst').addEventListener('click', function(){
+    callar();
+    ['v0','ang','h0'].forEach(function(k){
+      state[k]=DEF[k]; ctl[k].r.value=DEF[k]; ctl[k].n.value=DEF[k]; ctl[k].n.classList.remove('bad'); ctl[k].e.textContent='';
+    });
+    ref=null; update();
+  });
+
+  // Registro de pruebas
+  function pintarTabla(){
+    var tb = $('tb'); tb.innerHTML = '';
+    pruebas.forEach(function(p,i){
+      var tr = document.createElement('tr');
+      [ 'P'+(i+1), num(p.v0), num(p.ang), num(p.h0), fmt(p.range) ].forEach(function(t){
+        var td = document.createElement('td'); td.textContent = t; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    $('tablaWrap').classList.toggle('hidden', pruebas.length === 0);
+  }
+  $('anotar').addEventListener('click', function(){
+    var m = $('regMsg');
+    if(pruebas.length >= 8){ m.textContent = 'Ya anotaste 8 pruebas, que es el máximo. Podés vaciar la lista y empezar otra.'; return; }
+    var dup = pruebas.some(function(p){ return p.v0===state.v0 && p.ang===state.ang && p.h0===state.h0; });
+    if(dup){ m.textContent = 'Esa combinación ya está anotada. Cambiá alguna variable.'; return; }
+    var c = calc(state.v0, state.ang, state.h0);
+    pruebas.push({v0:state.v0, ang:state.ang, h0:state.h0, t:c.t, range:c.range, hmax:c.hmax});
+    pintarTabla(); m.textContent = 'Prueba P'+pruebas.length+' anotada.';
+  });
+  $('vaciar').addEventListener('click', function(){ pruebas = []; pintarTabla(); $('regMsg').textContent = 'Lista vaciada.'; });
+
+  function armarResultado(){
+    var rec = pruebas.map(function(p,i){ return 'P'+(i+1)+'-v'+num(p.v0)+'-a'+num(p.ang)+'-h'+num(p.h0); }).join(', ');
+    var mejor = pruebas.reduce(function(a,b){ return b.range > a.range ? b : a; });
+    var concl = $('concl').value.replace(/\s+/g,' ').trim() || '(sin conclusión)';
+    var leg = alumno.leg ? ' (' + alumno.leg + ')' : '';
+    return {
+      sim: SIM_TITULO,
+      est: alumno.nom + leg,
+      rec: rec,
+      res: 'Mayor alcance anotado: ' + fmt(mejor.range) + ' m con v0=' + num(mejor.v0) + ' m/s, ángulo=' + num(mejor.ang) + '°, h0=' + num(mejor.h0) + ' m. Conclusión: ' + concl,
+      texto: 'SIMULADOR: ' + SIM_TITULO + '\nESTUDIANTE: ' + alumno.nom + leg + '\nRECORRIDO: ' + rec +
+             '\nRESULTADO: Mayor alcance anotado ' + fmt(mejor.range) + ' m (v0=' + num(mejor.v0) + ' m/s, ángulo=' + num(mejor.ang) + '°, h0=' + num(mejor.h0) + ' m)' +
+             '\nCONCLUSIÓN: ' + concl
+    };
+  }
+  var ultimo = null;
+  $('gen').addEventListener('click', function(){
+    if(pruebas.length === 0){ $('regMsg').textContent = 'Anotá al menos una prueba antes de generar el resultado.'; return; }
+    ultimo = armarResultado();
+    $('out').value = ultimo.texto;
+    $('outWrap').classList.remove('hidden');
+    $('abrirForm').classList.toggle('hidden', !FORM_URL);
+    $('outMsg').textContent = '';
+    $('regMsg').textContent = '';
+  });
+  $('copiar').addEventListener('click', function(){
+    var o = $('out'), m = $('outMsg');
+    function manual(){ o.focus(); o.select(); m.textContent = 'Tu navegador no permitió copiar solo. El texto quedó seleccionado: copialo con Ctrl+C (o mantené presionado en el celular).'; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(o.value).then(function(){ m.textContent = 'Resultado copiado. Pegalo en la tarea del aula virtual.'; }, manual);
+    } else manual();
+  });
+  $('abrirForm').addEventListener('click', function(){
+    if(!FORM_URL || !ultimo) return;
+    var url = FORM_URL
+      .replace('=ESTUDIANTE', '=' + encodeURIComponent(ultimo.est))
+      .replace('=RECORRIDO', '=' + encodeURIComponent(ultimo.rec))
+      .replace('=RESULTADO', '=' + encodeURIComponent(ultimo.res));
+    window.open(url, '_blank', 'noopener');
+    $('outMsg').textContent = 'Se abrió el formulario con tus datos ya completos. Falta que pulses Enviar.';
+  });
+
+  // Pantalla inicial
+  function comenzar(){
+    var nom = $('in_nom').value.trim();
+    if(!nom){ $('in_err').textContent = 'Escribí tu nombre y apellido para continuar.'; $('in_nom').classList.add('bad'); return; }
+    alumno.nom = nom; alumno.leg = $('in_leg').value.trim();
+    $('inicio').classList.add('hidden');
+    $('app').removeAttribute('inert');
+  }
+  $('in_ok').addEventListener('click', comenzar);
+  ['in_nom','in_leg'].forEach(function(id){ $(id).addEventListener('keydown', function(e){ if(e.key==='Enter') comenzar(); }); });
+  $('app').setAttribute('inert','');
+  $('in_nom').focus();
+
+  update();
+})();
+</script>
+</body>
+</html>
